@@ -1,0 +1,134 @@
+# Circle Detector Configuration
+# =============================
+# Configuration file for the traditional CV circle detection pipeline.
+
+# Stage A: Preprocessing
+preprocess:
+  use_clahe: false              # Enable CLAHE for illumination normalization
+  clahe_clip_limit: 2.0         # CLAHE clip limit
+  clahe_grid_size: 8            # CLAHE tile grid size
+  blur_type: gaussian           # Options: gaussian, median, bilateral, none
+  blur_ksize: 5                 # Blur kernel size (must be odd)
+  blur_sigma: 1.0               # Gaussian blur sigma
+
+# Stage B: Color Thresholds
+thresholds:
+  # HSV thresholds for chromatic colors
+  # H: 0-180, S: 0-255, V: 0-255 (OpenCV format)
+  hsv:
+    # Red uses two ranges due to hue wrap-around
+    red_1:
+      h_min: 0
+      h_max: 10
+      s_min: 100
+      s_max: 255
+      v_min: 50
+      v_max: 255
+    red_2:
+      h_min: 160
+      h_max: 180
+      s_min: 100
+      s_max: 255
+      v_min: 50
+      v_max: 255
+    blue:
+      h_min: 100
+      h_max: 130
+      s_min: 100
+      s_max: 255
+      v_min: 50
+      v_max: 255
+    green:
+      h_min: 35
+      h_max: 85
+      s_min: 50
+      s_max: 255
+      v_min: 50
+      v_max: 255
+
+  # LAB thresholds for achromatic colors
+  # L: 0-255, chroma: distance from neutral in a-b plane
+  lab:
+    white:
+      l_min: 200
+      l_max: 255
+      chroma_max: 30.0
+    black:
+      l_min: 0
+      l_max: 50
+      chroma_max: 40.0
+
+# Morphological cleanup
+morph:
+  open_ksize: 5                 # Opening kernel size (noise removal)
+  close_ksize: 5                # Closing kernel size (gap filling)
+  min_component_area_px: 100    # Minimum component area to keep
+  fill_holes: true              # Fill holes in masks
+
+# Stage C: Candidate extraction
+candidates:
+  bbox_margin_px: 10            # Margin added to bounding boxes
+  min_area_px: 200              # Minimum contour area
+  max_area_px: 500000           # Maximum contour area
+
+# Size constraints
+size:
+  min_radius_px: 10             # Minimum circle radius
+  max_radius_px: 400            # Maximum circle radius
+  # pixels_per_cm: null         # Optional: if set, derives radius from 5-30 cm diameter
+
+# Stage D0: Hough circles (primary detector)
+hough:
+  enable: true
+  dp: 1.2                       # Inverse ratio of accumulator resolution
+  min_dist_px: 30               # Minimum distance between circle centers
+  param1: 100                   # Canny upper threshold
+  param2: 30                    # Accumulator threshold
+  min_radius_px: null           # Uses size.min_radius_px if null
+  max_radius_px: null           # Uses size.max_radius_px if null
+  median_blur_ksize: 5          # Median blur before Hough
+  edge_support_band_px: 3       # Band width for edge support check
+  min_edge_support_ratio: 0.3   # Minimum edge support ratio
+  max_candidates_per_roi: 3     # Max circles to consider per ROI
+
+# Stage D1/D2: Geometry verification
+geometry:
+  circularity_min: 0.7          # Minimum circularity for fast path
+  axis_ratio_max: 1.6           # Maximum ellipse axis ratio (perspective tolerance)
+  ellipse_min_points: 5         # Minimum points for ellipse fitting
+  ellipse_max_mean_residual_px: 5.0  # Maximum mean residual for ellipse fit
+
+# Stage D3: RANSAC circle fitting (occlusion tolerant)
+ransac:
+  enable: true
+  iterations: 200               # Number of RANSAC iterations
+  inlier_thresh_px: 3.0         # Distance threshold for inliers
+  inlier_min_ratio: 0.4         # Minimum ratio of inliers
+  min_arc_coverage_deg: 120.0   # Minimum arc coverage in degrees
+  min_points: 20                # Minimum edge points required
+
+# Stage E: Color confirmation
+color_confirm:
+  annulus_inner_ratio: 0.8      # Inner radius ratio for sampling
+  annulus_outer_ratio: 1.2      # Outer radius ratio for sampling
+  sample_count: 32              # Number of sample points
+  min_match_ratio: 0.6          # Minimum color match ratio
+
+# Stage F: De-duplication
+dedupe:
+  merge_center_dist_px: 20.0    # Max center distance for merge
+  merge_radius_diff_px: 15.0    # Max radius difference for merge
+
+# Confidence scoring
+score:
+  confidence_min: 0.3           # Minimum confidence to accept
+  weight_color: 0.3             # Weight for color match score
+  weight_shape: 0.4             # Weight for shape/geometry score
+  weight_support: 0.2           # Weight for support score
+  weight_size: 0.1              # Weight for size score
+
+# Debug options
+debug:
+  save_intermediates: false     # Save intermediate results
+  output_dir: debug_output      # Directory for debug output
+  log_timings: false            # Log timing information
